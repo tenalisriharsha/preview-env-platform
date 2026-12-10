@@ -45,6 +45,15 @@ class TestKustomizeBase:
         assert "kind: Ingress" in ingress
         assert "host:" in ingress  # placeholder host to be replaced
 
+    def test_base_ingress_has_a_default_ingress_class(self):
+        # Without ingressClassName set, the Ingress relies on a default
+        # IngressClass existing in the cluster. It must set a concrete
+        # value in the base, the same way the host is a placeholder that
+        # overlays can patch.
+        ingress = yaml.safe_load(_read(BASE_DIR / "ingress.yaml"))
+        ingress_class = ingress["spec"].get("ingressClassName")
+        assert ingress_class, "ingress.yaml has no default ingressClassName"
+
     def test_base_image_name_is_stable(self):
         # The workflow passes --image so kustomize retags this exact name.
         deployment = _read(BASE_DIR / "deployment.yaml")
@@ -198,6 +207,34 @@ class TestWorkflows:
                 assert "if: env.HAS_CLUSTER == 'true'" in step, (
                     f"{name}: step is not gated on the cluster: {step.splitlines()[0]}"
                 )
+
+    def test_kubeconfig_secret_is_passed_via_env_not_interpolated_in_shell(self):
+        # ${{ secrets.KUBECONFIG }} written straight into a run: script is
+        # interpolated into the shell text verbatim, so a $ or backtick in
+        # the secret would be expanded/executed. It must instead be exposed
+        # through env: and read back as a shell variable.
+        for name in ("preview.yaml", "teardown.yaml"):
+            workflow = _read(self.WORKFLOWS / name)
+            doc = yaml.safe_load(workflow)
+            steps = [step for job in doc["jobs"].values() for step in job["steps"]]
+
+            for step in steps:
+                run = step.get("run") or ""
+                assert "secrets.KUBECONFIG" not in run, (
+                    f"{name}: step {step.get('name')!r} interpolates the "
+                    "KUBECONFIG secret directly into a shell script instead "
+                    "of passing it via env:"
+                )
+
+            env_values = [
+                value
+                for step in steps
+                for value in (step.get("env") or {}).values()
+                if isinstance(value, str)
+            ]
+            assert any("secrets.KUBECONFIG" in value for value in env_values), (
+                f"{name}: no step passes the KUBECONFIG secret through env:"
+            )
 
     def test_teardown_workflow(self):
         workflow = _read(self.WORKFLOWS / "teardown.yaml")

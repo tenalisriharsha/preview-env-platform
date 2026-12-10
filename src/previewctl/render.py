@@ -44,8 +44,16 @@ patches:
     patch: |-
       - op: replace
         path: /spec/rules/0/host
-        value: {host}
+        value: {host}{ingress_class_patch}
 """
+
+INGRESS_CLASS_PATCH_TEMPLATE = """
+  - target:
+      kind: Ingress
+    patch: |-
+      - op: replace
+        path: /spec/ingressClassName
+        value: {ingress_class}"""
 
 
 def render_kustomization(
@@ -57,12 +65,15 @@ def render_kustomization(
     pr: int,
     host: str,
     new_name: str | None = None,
+    ingress_class: str | None = None,
 ) -> str:
     """Return the contents of the overlay ``kustomization.yaml``.
 
     ``image`` is the image name as written in the base; ``new_name``
     optionally replaces it (e.g. with the registry path the PR image was
     pushed to), since kustomize only retags images whose name matches.
+    ``ingress_class``, if given, patches the base's default
+    ``ingressClassName`` to a per-PR value.
     """
     for field, value in {
         "namespace": namespace,
@@ -76,6 +87,8 @@ def render_kustomization(
         raise ValueError("pr must be a positive integer")
     if new_name is not None and not new_name.strip():
         raise ValueError("new_name must be non-empty when given")
+    if ingress_class is not None and not ingress_class.strip():
+        raise ValueError("ingress_class must be non-empty when given")
     return KUSTOMIZATION_TEMPLATE.format(
         namespace=namespace,
         base=base,
@@ -84,6 +97,11 @@ def render_kustomization(
         tag=tag,
         pr=pr,
         host=host,
+        ingress_class_patch=(
+            INGRESS_CLASS_PATCH_TEMPLATE.format(ingress_class=ingress_class)
+            if ingress_class
+            else ""
+        ),
     )
 
 
