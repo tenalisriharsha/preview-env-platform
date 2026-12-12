@@ -41,9 +41,7 @@ Actions, with an in-cluster safety net.
 
 ### Known limitations
 
-See [docs/architecture.md](docs/architecture.md#known-limitations): the
-TTL counts from first deploy rather than last activity, namespace names
-ignore the repository owner, fork PRs get no preview, and PR comment
-lookup reads one page.
+See [docs/architecture.md](docs/architecture.md#known-limitations):
+namespace names ignore the repository owner, and fork PRs get no preview.
 
 [0.1.0]: https://github.com/tenalisriharsha/preview-env-platform/releases/tag/v0.1.0
