@@ -130,4 +130,4 @@ a real cluster, Ingress routing to `pr-<N>.<domain>`, and the
    make the package public or add a pull secret.
 2. Run the preview/teardown workflows against a reachable cluster.
 3. Address the known limitations in `docs/architecture.md`, starting with
-   the TTL counting from first deploy rather than last activity.
+   namespace names ignoring the repository owner.

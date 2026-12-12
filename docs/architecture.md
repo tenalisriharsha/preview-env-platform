@@ -202,6 +202,3 @@ The boundary for the cleanup identity, from the outside in:
   here sets one up (see [setup.md](setup.md#4-let-the-cluster-pull-the-pr-images)).
 - **The Ingress has no `ingressClassName`** and relies on a default
   IngressClass.
-- **Comment lookup reads one page.** `GitHubClient.list_comments` does not
-  paginate, so it sees only the first page of PR comments (30 by default).
-  If the bot's comment is not on it, a second comment is created.
