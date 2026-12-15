@@ -14,7 +14,7 @@ environment and are marked as such.
 | What | Why |
 |---|---|
 | Kubernetes **1.30+** | `k8s/rbac.yaml` and `k8s/cleanup/admission-policy.yaml` use `ValidatingAdmissionPolicy` (GA in 1.30). Everything else works on older versions. |
-| An ingress controller that serves Ingresses without an `ingressClassName` (i.e. a default IngressClass) | The base Ingress has no class set. Without one, previews deploy and are reachable via `kubectl port-forward`, but the PR URL will not resolve. |
+| An ingress controller that serves the `nginx` IngressClass (e.g. [ingress-nginx](https://kubernetes.github.io/ingress-nginx/)) | The base Ingress hard-codes `ingressClassName: nginx` (patchable per overlay via `render_kustomization(ingress_class=...)`). Without a controller claiming that class, previews deploy and are reachable via `kubectl port-forward`, but the PR URL will not resolve. |
 | Wildcard DNS `*.<your preview domain>` pointing at that ingress controller | Each PR gets the host `pr-<N>.<domain>`. |
 | An API server reachable from GitHub-hosted runners | The workflows run `kubectl` from `ubuntu-latest`. A laptop cluster (kind, k3s on `127.0.0.1`) is not reachable from there. |
 | `kubectl`, Python 3.11+ and `pip install -e .` locally | For the commands in this guide. |

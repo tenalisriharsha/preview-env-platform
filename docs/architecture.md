@@ -200,5 +200,7 @@ The boundary for the cleanup identity, from the outside in:
   they get no preview.
 - **Private GHCR images** need a pull secret or a public package; nothing
   here sets one up (see [setup.md](setup.md#4-let-the-cluster-pull-the-pr-images)).
-- **The Ingress has no `ingressClassName`** and relies on a default
-  IngressClass.
+- **The Ingress hard-codes `ingressClassName: nginx`** in the base; a
+  cluster running a different ingress controller class must patch it via
+  `render_kustomization(ingress_class=...)` (see
+  [setup.md](setup.md#prerequisites)).
