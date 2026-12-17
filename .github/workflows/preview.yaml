@@ -34,9 +34,11 @@ jobs:
 
       - name: Configure cluster access
         if: env.HAS_CLUSTER == 'true'
+        env:
+          KUBECONFIG_DATA: ${{ secrets.KUBECONFIG }}
         run: |
           mkdir -p "$HOME/.kube"
-          printf '%s' "${{ secrets.KUBECONFIG }}" > "$HOME/.kube/config"
+          printf '%s' "$KUBECONFIG_DATA" > "$HOME/.kube/config"
           chmod 600 "$HOME/.kube/config"
 
       - name: Log in to GHCR
@@ -74,6 +76,13 @@ jobs:
         run: |
           NAMESPACE=$(previewctl name --repo "${{ github.repository }}" --pr "${{ github.event.pull_request.number }}")
           kubectl -n "$NAMESPACE" rollout status deployment/app --timeout=120s
+
+      - name: Record the deploy time
+        if: env.HAS_CLUSTER == 'true'
+        run: |
+          previewctl mark-deployed \
+            --repo "${{ github.repository }}" \
+            --pr "${{ github.event.pull_request.number }}"
 
       - name: Comment the preview URL on the PR
         if: env.HAS_CLUSTER == 'true'

@@ -3,6 +3,9 @@ kind: Ingress
 metadata:
   name: app
 spec:
+  # Default class; overlays can patch it via render_kustomization(ingress_class=...)
+  # instead of relying on a default IngressClass existing in the cluster.
+  ingressClassName: nginx
   rules:
     # The host is a placeholder: previewctl render patches it to
     # pr-<N>.<domain> for each pull request.

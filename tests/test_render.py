@@ -40,6 +40,17 @@ class TestRenderKustomization:
         assert "kind: Ingress" in out
         assert "path: /spec/rules/0/host" in out
 
+    def test_ingress_class_is_configurable(self):
+        # The IngressClass must be a kustomize-patchable value, the same
+        # way the host already is, so a per-PR overlay can override the
+        # base's default instead of being stuck with it.
+        out = render(ingress_class="nginx")
+        assert "path: /spec/ingressClassName" in out
+        assert "value: nginx" in out
+
+    def test_no_ingress_class_patch_when_not_requested(self):
+        assert "ingressClassName" not in render()
+
     @pytest.mark.parametrize("field", ["namespace", "image", "tag", "host"])
     def test_rejects_empty_required_fields(self, field):
         with pytest.raises(ValueError, match=field):

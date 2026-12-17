@@ -1,14 +1,19 @@
 import re
+import shutil
+import subprocess
+from pathlib import Path
 
 import pytest
 
 from previewctl.cli import main
 
+REPO_K8S_BASE = Path(__file__).resolve().parent.parent / "k8s" / "base"
+
 
 class TestNameCommand:
     def test_prints_namespace(self, capsys):
         assert main(["name", "--repo", "octocat/hello-world", "--pr", "12"]) == 0
-        assert capsys.readouterr().out.strip() == "preview-hello-world-pr-12"
+        assert capsys.readouterr().out.strip() == "preview-cfffe7-hello-world-pr-12"
 
 
 class TestRenderCommand:
@@ -25,7 +30,7 @@ class TestRenderCommand:
         )
         assert rc == 0
         text = (out / "kustomization.yaml").read_text()
-        assert "namespace: preview-hello-world-pr-12" in text
+        assert "namespace: preview-cfffe7-hello-world-pr-12" in text
         assert "newTag: pr-12" in text
         printed = capsys.readouterr().out
         assert "host=pr-12.preview.example.com" in printed
@@ -74,6 +79,64 @@ class TestRenderCommand:
         (match,) = re.findall(r"resources:\n  - (.+)\n", text)
         assert (out / match).resolve() == base.resolve()
 
+    def test_without_base_flag_either_fails_clearly_or_builds(
+        self, tmp_path, monkeypatch, capsys
+    ):
+        """Issue #12: omitting --base must not silently write a broken overlay.
+
+        The CLI's --base default ("../../base") doesn't correspond to this
+        repo's actual Kustomize base (k8s/base), so running `render` from a
+        repo root without --base either must error out immediately with a
+        clear message, or must produce an overlay that `kubectl kustomize`
+        can actually build.
+        """
+        if shutil.which("kubectl") is None:
+            pytest.skip("kubectl not available")
+
+        repo = tmp_path / "repo"
+        shutil.copytree(REPO_K8S_BASE, repo / "k8s" / "base")
+        monkeypatch.chdir(repo)
+
+        out = repo / "rendered" / "pr-9"
+        rc = main(
+            [
+                "render",
+                "--repo", "octocat/demo",
+                "--pr", "9",
+                "--image", "preview-app",
+                "--out", str(out),
+            ]
+        )
+        captured = capsys.readouterr()
+
+        if rc != 0:
+            assert "Traceback" not in captured.err
+            assert captured.err.strip() != ""
+            return
+
+        result = subprocess.run(
+            ["kubectl", "kustomize", str(out)],
+            capture_output=True,
+            text=True,
+        )
+        assert result.returncode == 0, (
+            "render reported success but the overlay it wrote is broken: "
+            f"{result.stderr}"
+        )
+
+
+class TestMarkDeployedCommand:
+    def test_annotates_the_pr_namespace(self, monkeypatch, capsys):
+        calls = []
+        monkeypatch.setattr(
+            "previewctl.cli.kube.annotate_last_deployed",
+            lambda ns: calls.append(ns),
+        )
+        rc = main(["mark-deployed", "--repo", "a/b", "--pr", "3"])
+        assert rc == 0
+        assert calls == ["preview-86f7e4-b-pr-3"]
+        assert capsys.readouterr().out == "annotated preview-86f7e4-b-pr-3\n"
+
 
 class TestCommentCommand:
     def test_fails_without_token(self, monkeypatch, capsys):
@@ -100,7 +163,7 @@ class TestCommentCommand:
         assert calls[0] == ("init", "t", "a/b")
         _, pr, body = calls[1]
         assert pr == 7
-        assert "preview-b-pr-7" in body
+        assert "preview-86f7e4-b-pr-7" in body
 
 
 class TestTeardownCommand:
@@ -111,7 +174,7 @@ class TestTeardownCommand:
         )
         rc = main(["teardown", "--repo", "a/b", "--pr", "3", "--dry-run"])
         assert rc == 0
-        assert "would delete namespace preview-b-pr-3" in capsys.readouterr().out
+        assert "would delete namespace preview-86f7e4-b-pr-3" in capsys.readouterr().out
 
     def test_deletes_namespace(self, monkeypatch, capsys):
         deleted = []
@@ -122,15 +185,15 @@ class TestTeardownCommand:
 
         monkeypatch.setattr("previewctl.cli.kube.delete_namespace", delete)
         assert main(["teardown", "--repo", "a/b", "--pr", "3"]) == 0
-        assert deleted == ["preview-b-pr-3"]
-        assert capsys.readouterr().out == "deleted namespace preview-b-pr-3\n"
+        assert deleted == ["preview-86f7e4-b-pr-3"]
+        assert capsys.readouterr().out == "deleted namespace preview-86f7e4-b-pr-3\n"
 
     def test_missing_namespace_succeeds(self, monkeypatch, capsys):
         # A PR whose deploy never created the namespace must not fail teardown.
         monkeypatch.setattr("previewctl.cli.kube.delete_namespace", lambda ns: False)
         assert main(["teardown", "--repo", "a/b", "--pr", "3"]) == 0
         assert capsys.readouterr().out == (
-            "namespace preview-b-pr-3 not found, nothing to delete\n"
+            "namespace preview-86f7e4-b-pr-3 not found, nothing to delete\n"
         )
 
 
